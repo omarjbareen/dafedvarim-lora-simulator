@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 
 export function useApi() {
-  const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:4001';
+  const apiBase = import.meta.env.VITE_CORE_API_URL || import.meta.env.VITE_API_URL || 'http://localhost:4001';
 
   const request = useCallback(async (path: string, init: RequestInit = {}) => {
     const response = await fetch(`${apiBase}${path}`, {

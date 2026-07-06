@@ -31,14 +31,39 @@ for (let i = 6; i <= 50; i += 1) {
 }
 
 async function main() {
-  await prisma.registration.deleteMany();
-  await prisma.emergencyEvent.deleteMany();
-  await prisma.device.deleteMany();
-  await prisma.marketingContent.deleteMany();
+  const demoDeviceIds = demoDevices.map((device) => device.deviceId);
 
-  await prisma.device.createMany({ data: demoDevices.map((device) => ({ ...device, availability: 'available', isActive: true })) });
-  await prisma.marketingContent.create({ data: { heroTitle: 'דפי בדרכים', heroDescription: 'סימולציה חינוכית למציאת מכשירי דפיברילטור ניידים בסביבת אירוע.', loraExplanation: 'LoRa ו-Meshtastic מאפשרים שידור קצר עם חיסכון בסוללה.', ctaText: 'התחל סימולציה' } });
-  console.log(`Seeded ${demoDevices.length} fictional devices and marketing content.`);
+  await prisma.device.deleteMany({
+    where: {
+      deviceId: {
+        startsWith: 'DEV-',
+        notIn: demoDeviceIds,
+      },
+    },
+  });
+
+  for (const device of demoDevices) {
+    await prisma.device.upsert({
+      where: { deviceId: device.deviceId },
+      update: { ...device, availability: 'available', isActive: true },
+      create: { ...device, availability: 'available', isActive: true },
+    });
+  }
+
+  const marketingData = {
+    heroTitle: 'דפי בדרכים',
+    heroDescription: 'סימולציה חינוכית למציאת מכשירי דפיברילטור ניידים בסביבת אירוע.',
+    loraExplanation: 'LoRa ו-Meshtastic מאפשרים שידור קצר עם חיסכון בסוללה.',
+    ctaText: 'התחל סימולציה',
+  };
+  const existingMarketing = await prisma.marketingContent.findFirst();
+  if (existingMarketing) {
+    await prisma.marketingContent.update({ where: { id: existingMarketing.id }, data: marketingData });
+  } else {
+    await prisma.marketingContent.create({ data: marketingData });
+  }
+
+  console.log(`Seeded exactly ${demoDevices.length} fictional DEV-* devices and marketing content without deleting registrations or emergencies.`);
 }
 
 main().finally(() => prisma.$disconnect());

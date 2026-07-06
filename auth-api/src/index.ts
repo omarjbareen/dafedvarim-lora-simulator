@@ -10,14 +10,34 @@ dotenv.config();
 
 const app = express();
 const PORT = Number(process.env.PORT || 4002);
+const isProduction = process.env.NODE_ENV === 'production';
+const CLIENT_URL = process.env.CLIENT_URL || (isProduction ? '' : 'http://localhost:5174');
+if (isProduction && !CLIENT_URL) {
+  throw new Error('CLIENT_URL must be set in production.');
+}
+if (isProduction && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be set in production.');
+}
+if (isProduction && !process.env.JWT_REFRESH_SECRET) {
+  throw new Error('JWT_REFRESH_SECRET must be set in production.');
+}
 const JWT_SECRET = process.env.JWT_SECRET || 'development-secret';
 const JWT_REFRESH_SECRET = process.env.JWT_REFRESH_SECRET || 'development-refresh-secret';
+const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'micha';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '1234';
 const allowMemoryFallback = process.env.ALLOW_MEMORY_FALLBACK === 'true';
 let mongoReady = false;
 const memoryUsers = new Map<string, { id: string; username: string; passwordHash: string }>();
 const memoryRefreshTokens = new Map<string, string>();
+const refreshCookieOptions = {
+  httpOnly: true,
+  sameSite: isProduction ? 'none' as const : 'lax' as const,
+  secure: isProduction,
+  maxAge: 7 * 24 * 60 * 60 * 1000,
+};
 
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5174', credentials: true }));
+app.set('trust proxy', 1);
+app.use(cors({ origin: CLIENT_URL, credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
 
@@ -62,7 +82,7 @@ app.post('/api/auth/login', async (req, res) => {
     memoryRefreshTokens.set(refreshToken, user.id);
   }
 
-  res.cookie('refreshToken', refreshToken, { httpOnly: true, sameSite: 'lax', secure: false, maxAge: 7 * 24 * 60 * 60 * 1000 });
+  res.cookie('refreshToken', refreshToken, refreshCookieOptions);
   res.json({ accessToken });
 });
 
@@ -80,7 +100,7 @@ app.post('/api/auth/refresh', async (req, res) => {
       const newRefreshToken = jwt.sign({ sub: payload.sub, role: 'admin' }, JWT_REFRESH_SECRET, { expiresIn: '7d' });
       await RefreshToken.create({ userId: payload.sub, token: newRefreshToken });
 
-      res.cookie('refreshToken', newRefreshToken, { httpOnly: true, sameSite: 'lax', secure: false, maxAge: 7 * 24 * 60 * 60 * 1000 });
+      res.cookie('refreshToken', newRefreshToken, refreshCookieOptions);
       return res.json({ accessToken: newAccessToken });
     }
 
@@ -90,7 +110,7 @@ app.post('/api/auth/refresh', async (req, res) => {
     const newRefreshToken = jwt.sign({ sub: payload.sub, role: 'admin' }, JWT_REFRESH_SECRET, { expiresIn: '7d' });
     memoryRefreshTokens.set(newRefreshToken, payload.sub || '');
 
-    res.cookie('refreshToken', newRefreshToken, { httpOnly: true, sameSite: 'lax', secure: false, maxAge: 7 * 24 * 60 * 60 * 1000 });
+    res.cookie('refreshToken', newRefreshToken, refreshCookieOptions);
     return res.json({ accessToken: newAccessToken });
   } catch {
     res.status(401).json({ error: 'Invalid refresh token' });
@@ -106,7 +126,7 @@ app.post('/api/auth/logout', async (req, res) => {
       memoryRefreshTokens.delete(refreshToken);
     }
   }
-  res.clearCookie('refreshToken');
+  res.clearCookie('refreshToken', { httpOnly: true, sameSite: refreshCookieOptions.sameSite, secure: refreshCookieOptions.secure });
   res.json({ ok: true });
 });
 
@@ -142,13 +162,13 @@ async function bootstrap() {
   }
 
   if (!mongoReady) {
-    const passwordHash = await bcrypt.hash('1234', 10);
-    memoryUsers.set('micha', { id: 'memory-user-1', username: 'micha', passwordHash });
+    const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 10);
+    memoryUsers.set(ADMIN_USERNAME, { id: 'memory-user-1', username: ADMIN_USERNAME, passwordHash });
   } else {
-    const existing = await User.findOne({ username: 'micha' });
+    const existing = await User.findOne({ username: ADMIN_USERNAME });
     if (!existing) {
-      const passwordHash = await bcrypt.hash('1234', 10);
-      await User.create({ username: 'micha', passwordHash });
+      const passwordHash = await bcrypt.hash(ADMIN_PASSWORD, 10);
+      await User.create({ username: ADMIN_USERNAME, passwordHash });
     }
   }
   app.listen(PORT, () => console.log(`auth-api listening on ${PORT}`));

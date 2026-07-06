@@ -10,6 +10,14 @@ dotenv.config();
 const app = express();
 const prisma = new PrismaClient();
 const PORT = Number(process.env.PORT || 4001);
+const isProduction = process.env.NODE_ENV === 'production';
+const CLIENT_URL = process.env.CLIENT_URL || (isProduction ? '' : 'http://localhost:5174');
+if (isProduction && !CLIENT_URL) {
+  throw new Error('CLIENT_URL must be set in production.');
+}
+if (isProduction && !process.env.JWT_SECRET) {
+  throw new Error('JWT_SECRET must be set in production.');
+}
 const JWT_SECRET = process.env.JWT_SECRET || 'development-secret';
 const allowMemoryFallback = process.env.ALLOW_MEMORY_FALLBACK === 'true';
 let dbMode: 'prisma' | 'memory' = 'prisma';
@@ -73,7 +81,7 @@ async function bootstrapDatabase() {
   }
 }
 
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://localhost:5174', credentials: true }));
+app.use(cors({ origin: CLIENT_URL, credentials: true }));
 app.use(express.json());
 
 const authMiddleware = (req: any, res: any, next: any) => {
