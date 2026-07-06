@@ -1,0 +1,66 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Device {
+  id              String   @id @default(cuid())
+  deviceId        String   @unique
+  ownerName       String
+  ownerPhone      String
+  registrationType String
+  hasLora         Boolean
+  loraDeviceType  String?
+  loraCustomModel String?
+  batteryStatus   Int
+  locationLat     Float
+  locationLng     Float
+  lastLoraUpdate  DateTime
+  availability    String   @default("available")
+  isActive        Boolean  @default(true)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  registrations   Registration[]
+}
+
+model Registration {
+  id                String   @id @default(cuid())
+  firstName         String
+  lastName          String?
+  mobileNumber      String
+  registrationType  String
+  loraDeviceId      String?
+  loraDeviceType    String?
+  loraCustomModel   String?
+  batteryStatus     Int?
+  locationLat       Float
+  locationLng       Float
+  status            String   @default("pending")
+  notes             String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  deviceId          String?
+  device            Device?  @relation(fields: [deviceId], references: [id])
+}
+
+model EmergencyEvent {
+  id                String   @id @default(cuid())
+  eventLocationLat  Float
+  eventLocationLng  Float
+  radiusMeters      Int
+  createdAt         DateTime @default(now())
+  status            String   @default("simulated")
+}
+
+model MarketingContent {
+  id               String   @id @default(cuid())
+  heroTitle        String
+  heroDescription  String
+  loraExplanation  String
+  ctaText          String
+  updatedAt        DateTime @updatedAt
+}

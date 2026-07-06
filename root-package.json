@@ -1,0 +1,15 @@
+{
+  "name": "dafedvarim-monorepo",
+  "private": true,
+  "scripts": {
+    "install:all": "npm install --prefix client && npm install --prefix core-api && npm install --prefix auth-api",
+    "db:up": "docker compose up -d postgres mongo",
+    "db:down": "docker compose down",
+    "db:generate": "npm exec --prefix core-api -- prisma generate",
+    "db:push": "npm exec --prefix core-api -- prisma db push",
+    "db:setup": "npm run db:up && npm run db:generate && npm run db:push && npm run seed",
+    "dev": "node scripts/dev.mjs",
+    "build": "npm run build --prefix client && npm run build --prefix core-api && npm run build --prefix auth-api",
+    "seed": "npm run seed --prefix core-api"
+  }
+}
